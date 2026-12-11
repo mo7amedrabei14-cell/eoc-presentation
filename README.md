@@ -62,15 +62,19 @@ For consistent captures:
 
 The presentation's source HTML references these images through `deploy/assets/live-examples/`. The Pages workflow rewrites those paths for the published site.
 
-## How publishing works
+## Build and publishing
 
-GitHub Pages is deployed by [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml).
+The root `eoc-command-deck.html` file is the **single source of truth**. Build the static deployment copies with:
 
-- A push to `main` triggers deployment; the workflow can also be started manually.
-- The workflow takes `eoc-command-deck.html` as the source of truth, generates `deploy/index.html` with the asset paths adjusted for GitHub Pages, and publishes the `deploy/` directory.
-- The deployed site is therefore the standalone HTML deck, not the separate React/Vite client below.
+```bash
+node scripts/build-presentation.mjs
+```
 
-**Edit `eoc-command-deck.html` for presentation changes.** Do not treat `deploy/index.html` as the source file: the workflow regenerates it during deployment.
+The build script validates the exact slide sequence (44 slides), checks all 17 referenced screenshot files, and generates both `deploy/index.html` and `deploy/eoc-command-deck.html` with deployment-relative image paths. It fails before publishing if a slide is out of order or an image is missing.
+
+- GitHub Pages runs this script automatically on every push to `main`.
+- Vercel runs the same script as its build command and serves the generated `deploy/` directory.
+- Do not edit generated files in `deploy/` manually; update the root source and run the build script instead.
 
 ## Repository map
 
@@ -80,7 +84,7 @@ GitHub Pages is deployed by [`.github/workflows/deploy-pages.yml`](.github/workf
 | `index.html` | Root redirect to the standalone deck |
 | `deploy/` | Static files published by the GitHub Pages workflow |
 | `deploy/assets/live-examples/` | Numbered application screenshots and their capture guide |
-| `client/` | Separate React/Vite presentation interface and supporting UI components |
+| `scripts/build-presentation.mjs` | Validates slide order and screenshot assets, then generates the static deployment files |\n| `client/` | Separate React/Vite presentation interface and supporting UI components |
 | `server/index.ts` | Express static server used by the React/Vite build |
 | `ideas.md` | Visual direction and design principles |
 | `visual_verification.md` | Notes from previous visual checks |
