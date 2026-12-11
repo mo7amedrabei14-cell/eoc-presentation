@@ -78,13 +78,13 @@ function fail(message) {
 }
 
 function getSlideIds(html) {
-  return [...html.matchAll(/<section\\b[^>]*>/gi)]
+  return [...html.matchAll(/<section\b[^>]*>/gi)]
     .map(([tag]) => tag)
     .filter((tag) => {
-      const match = tag.match(/\\bclass=["']([^"']+)["']/i);
-      return match && match[1].split(/\\s+/).includes("s");
+      const match = tag.match(/\bclass=["']([^"']+)["']/i);
+      return match && match[1].split(/\s+/).includes("s");
     })
-    .map((tag) => (tag.match(/\\bid=["']([^"']+)["']/i) ?? [])[1] ?? null);
+    .map((tag) => (tag.match(/\bid=["']([^"']+)["']/i) ?? [])[1] ?? null);
 }
 
 function assertSlideOrder(html, label) {
@@ -113,17 +113,17 @@ async function assertAssetsExist() {
 }
 
 function getScreenshotReferences(html, prefix) {
-  const tags = [...html.matchAll(/<img\\b[^>]*class=["'][^"']*\\blive-example-image\\b[^"']*["'][^>]*>/gi)]
+  const tags = [...html.matchAll(/<img\b[^>]*class=["'][^"']*\blive-example-image\b[^"']*["'][^>]*>/gi)]
     .map(([tag]) => tag);
   if (tags.length !== EXPECTED_IMAGES.length) {
     fail(`expected ${EXPECTED_IMAGES.length} screenshot elements, found ${tags.length}`);
   }
 
   return tags.map((tag, index) => {
-    if (/(?:^|\\s)src\\s*=/i.test(tag)) {
+    if (/(?:^|\s)src\s*=/i.test(tag)) {
       fail(`screenshot ${index + 1} still has an eager src attribute; use data-src`);
     }
-    const match = tag.match(/\\bdata-src=["']([^"']+)["']/i);
+    const match = tag.match(/\bdata-src=["']([^"']+)["']/i);
     const expectedPath = `${prefix}/live-examples/${EXPECTED_IMAGES[index]}`;
     if (!match || match[1] !== expectedPath) {
       fail(`screenshot ${index + 1} should reference "${expectedPath}"`);

@@ -84,7 +84,8 @@ The build script validates the exact slide sequence (44 slides), checks all 17 r
 | `index.html` | Root redirect to the standalone deck |
 | `deploy/` | Static files published by the GitHub Pages workflow |
 | `deploy/assets/live-examples/` | Numbered application screenshots and their capture guide |
-| `scripts/build-presentation.mjs` | Validates slide order and screenshot assets, then generates the static deployment files |\n| `client/` | Separate React/Vite presentation interface and supporting UI components |
+| `scripts/build-presentation.mjs` | Validates slide order and screenshot assets, then generates the static deployment files |
+| `client/` | Separate React/Vite presentation interface and supporting UI components |
 | `server/index.ts` | Express static server used by the React/Vite build |
 | `ideas.md` | Visual direction and design principles |
 | `visual_verification.md` | Notes from previous visual checks |
