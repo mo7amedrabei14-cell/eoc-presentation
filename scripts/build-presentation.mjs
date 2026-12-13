@@ -184,11 +184,12 @@ async function assertAssetsExist() {
 
 async function validateLocalMediaReferences(html) {
   const references = [];
-  const tags = [...html.matchAll(/<(img|video|source|audio|iframe)\b[^>]*>/gi)].map(([tag]) => tag);
+  const tags = [...html.matchAll(/<(img|video|source|audio|iframe|script|link)\\b[^>]*>/gi)].map(([tag]) => tag);
 
   for (const tag of tags) {
     const element = (tag.match(/^<([a-z]+)/i) ?? [])[1]?.toLowerCase();
-    const candidates = ["src", "data-src", "poster"]
+    const attributes = element === "link" ? ["href"] : ["src", "data-src", "poster"];
+    const candidates = attributes
       .map((attribute) => tag.match(new RegExp("\\b" + attribute + "=[\"']([^\"']+)[\"']", "i"))?.[1])
       .filter(Boolean);
 
@@ -221,7 +222,7 @@ async function validateLocalMediaReferences(html) {
 }
 
 function getScreenshotReferences(html, prefix) {
-  const tags = [...html.matchAll(/<img\b[^>]*class=["'][^"']*\blive-example-image\b[^"']*["'][^>]*>/gi)]
+  const tags = [...html.matchAll(/<(img|video|source|audio|iframe|script|link)\\b[^>]*>/gi)].map(([tag]) => tag);
     .map(([tag]) => tag);
   if (tags.length !== EXPECTED_IMAGES.length) {
     fail(`expected ${EXPECTED_IMAGES.length} screenshot elements, found ${tags.length}`);
