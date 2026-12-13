@@ -251,8 +251,9 @@ async function main() {
 
   const offline = await generateOfflinePackage(sourceHtml);
   const versionMeta = '<meta name="eoc-offline-version" content="' + offline.version + '">';
-  if (!deployedHtml.includes("</head>")) fail("presentation head closing tag was not found");
-  const versionedHtml = deployedHtml.replace("</head>", versionMeta + "\n</head>");
+  const placeholderMeta = '<meta name="eoc-offline-version" content="__EOC_OFFLINE_VERSION__">';
+  if (!deployedHtml.includes(placeholderMeta)) fail("offline version placeholder was not found in the source deck");
+  const versionedHtml = deployedHtml.replace(placeholderMeta, versionMeta);
   await writeFile(path.join(DEPLOY_DIR, "index.html"), versionedHtml, "utf8");
   await writeFile(path.join(DEPLOY_DIR, "eoc-command-deck.html"), versionedHtml, "utf8");
 
