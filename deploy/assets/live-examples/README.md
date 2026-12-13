@@ -15,9 +15,9 @@ Capture at **100% browser zoom**, with Chrome maximized. Save PNG (recommended) 
 | 07 | `07-governorate-contacts.png` | **سجل التواصل مع الفروع** |
 | 08 | `08-field-missions.png` | **سجل المهام الميدانية** — show status/workflow of a sample mission |
 | 09 | `09-human-resources.png` | **سجل القوة البشرية** |
-| 10 | `10-local-news.png` | **سجل الأخبار المحلية** |
-| 11 | `11-global-disasters.png` | **رصد الكوارث العالمية** |
-| 12 | `12-earthquake-center.png` | **مركز رصد الزلازل** |
+| 10 | `10-earthquake-center.png` | **مركز رصد الزلازل** — earthquake monitoring page |
+| 11 | `11-local-news.png` | **سجل الأخبار المحلية** — current local news results and sources |
+| 12 | `12-global-disasters.png` | **رصد الكوارث العالمية** — current global-disaster results |
 | 13 | `13-branches-strategic-inventory.png` | **الفروع والمخزون الاستراتيجي** — ideally branch map plus selected stock details |
 | 14 | `14-supervisors-handover.png` | **تسليم وتسلم مشرفين** |
 | 15 | 15-wireless-handover.png | **تسليم أجهزة لاسلكي** — multi-device handover record, declaration, condition and return report |
@@ -26,4 +26,4 @@ Capture at **100% browser zoom**, with Chrome maximized. Save PNG (recommended) 
 
 Keep the filenames exactly as written. The source deck `eoc-command-deck.html` refers to `deploy/assets/live-examples/<filename>`, and the published `deploy/index.html` refers to `assets/live-examples/<filename>`; that is why both HTML copies use the same folder in the repository. Do not add these files to the `eoc-system` repository. Only add them to `eoc-presentation/deploy/assets/live-examples/`.
 
-Pages 10–12 appear consecutively after the existing presentation slide that introduces the monitoring sources together; these are **three different actual pages**, not duplicate screenshots. Other pages each have their own example slide after the nearest slide that explains them. The deck's other conceptual/architecture/closing slides have no extra screenshot examples.
+Pages 10–12 appear consecutively after the monitoring introduction, in this deliberate order: **earthquake center → local news → global disasters**. These are three different actual pages, not duplicate screenshots. Other pages each have their own example slide after the nearest slide that explains them. The deck's other conceptual/architecture/closing slides have no extra screenshot examples.
