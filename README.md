@@ -46,11 +46,18 @@ The root `index.html` is a small redirect to the presentation file.
 
 ## Use the presentation offline
 
-The published deck prepares an offline copy automatically when it is opened in a supported browser over HTTPS. The **Offline** control in the top bar shows the download progress. Wait until it says **Ready offline / جاهز دون إنترنت** before leaving the internet connection.
+The published deck prepares an offline copy automatically when it is opened in a supported browser over HTTPS. The **Offline** control in the top bar shows download progress and the exact reason when a file fails. Wait until it says **Ready offline / جاهز دون إنترنت** before leaving the internet connection.
 
-The offline package contains the presentation pages, the service worker, the asset manifest, and every local image/video/audio file found under `deploy/assets/`. The build regenerates a versioned cache whenever the presentation or its media changes. The same browser profile and device must be used for the online preparation and the offline presentation; clearing site data or browser storage removes the saved copy.
+Offline preparation is handled by the active service worker. The build creates a versioned manifest from every supported local media file under `deploy/assets/`; the page and worker compare the same version before the download is marked complete. Preparation saves the deck shell, generated manifest, service worker, and all local images, videos and audio files. It downloads in small batches and reports any failed filenames rather than showing a generic error.
 
-The current deck contains 17 local screenshot images and no embedded video files. To add a video for offline playback, commit the video file under `deploy/assets/` (for example `deploy/assets/media/operations-demo.mp4`) and reference that local path from the presentation source. Supported local media extensions are PNG, JPG/JPEG, WebP, GIF, SVG, AVIF, MP4, WebM, MOV, M4V, OGV, MP3, WAV, OGG, M4A and AAC. Remote video embeds such as YouTube links are not downloaded by this feature and cannot be relied on offline.
+The same browser profile and device must be used for the online preparation and the offline presentation. Keep the presentation open until the button says **جاهز دون إنترنت**. Then test by turning off Wi-Fi and reloading the page. Clearing site data/browser storage, using a different browser profile, or opening the link on another device removes/does not include the saved copy.
+
+The current deck contains 17 local screenshot images and no embedded video files. To add a video or another image later:
+1. Commit the file anywhere under `deploy/assets/` (for example `deploy/assets/media/operations-demo.mp4` or `deploy/assets/diagrams/response-flow.svg`).
+2. Reference that local URL from the presentation source, using `deploy/assets/...` in the source HTML. The Pages build rewrites it to `assets/...`.
+3. Push to `main`, wait for GitHub Pages deployment to succeed, then reopen the presentation online. The new build version will be downloaded automatically.
+
+The build validates local `src`, `data-src` and `poster` references and fails on missing/empty files or remote media references. Supported local media extensions are PNG, JPG/JPEG, WebP, GIF, SVG, AVIF, MP4, WebM, MOV, M4V, OGV, MP3, WAV, OGG, M4A and AAC. Remote video embeds such as YouTube/streaming URLs cannot be guaranteed offline; store an actual media file locally instead.
 
 ## Update the application-screen examples
 
@@ -78,7 +85,7 @@ The root `eoc-command-deck.html` file is the **single source of truth**. Build t
 node scripts/build-presentation.mjs
 ```
 
-The build script validates the exact slide sequence (44 slides), checks all 17 referenced screenshot files, and generates both `deploy/index.html` and `deploy/eoc-command-deck.html` with deployment-relative image paths. It fails before publishing if a slide is out of order or an image is missing.
+The build script validates the exact slide sequence (46 slides), checks all 17 referenced screenshot files and every referenced local media file, generates the versioned offline manifest/service worker, and creates both `deploy/index.html` and `deploy/eoc-command-deck.html` with deployment-relative media paths. It fails before publishing if a slide is out of order or an image is missing.
 
 - GitHub Pages runs this script automatically on every push to `main`.
 - Vercel runs the same script as its build command and serves the generated `deploy/` directory.
