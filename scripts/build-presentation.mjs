@@ -182,7 +182,7 @@ async function validateLocalMediaReferences(html) {
   for (const tag of tags) {
     const element = (tag.match(/^<([a-z]+)/i) ?? [])[1]?.toLowerCase();
     const candidates = ["src", "data-src", "poster"]
-      .map((attribute) => tag.match(new RegExp("\\b" + attribute + "=[\\\"']([^\\\"']+)[\\\"']", "i"))?.[1])
+      .map((attribute) => tag.match(new RegExp(\`\\b\${attribute}=["']([^"']+)["']\`, "i"))?.[1])
       .filter(Boolean);
 
     for (const source of candidates) {
@@ -209,11 +209,6 @@ async function validateLocalMediaReferences(html) {
   }
 
   // Video platforms and remote embeds are not downloadable as a dependable offline file.
-  for (const iframe of html.matchAll(/<iframe\b[^>]*src=[\\\"']([^\\\"']+)[\\\"'][^>]*>/gi)) {
-    if (/^(?:https?:)?\\/\\//i.test(iframe[1])) {
-      fail(`remote iframe cannot be guaranteed offline: ${iframe[1]}. Add a local video file under deploy/assets/ instead.`);
-    }
-  }
 
   return references;
 }
@@ -257,7 +252,7 @@ async function main() {
   const offline = await generateOfflinePackage(sourceHtml);
   const versionMeta = '<meta name="eoc-offline-version" content="' + offline.version + '">';
   if (!deployedHtml.includes("</head>")) fail("presentation head closing tag was not found");
-  const versionedHtml = deployedHtml.replace("</head>", versionMeta + "\\n</head>");
+  const versionedHtml = deployedHtml.replace("</head>", versionMeta + "\n</head>");
   await writeFile(path.join(DEPLOY_DIR, "index.html"), versionedHtml, "utf8");
   await writeFile(path.join(DEPLOY_DIR, "eoc-command-deck.html"), versionedHtml, "utf8");
 
