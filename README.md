@@ -23,7 +23,7 @@ The deck introduces the EOC's operational purpose and digital workflow, then con
 - Branch readiness and strategic inventory
 - System audit log and mobile interface
 
-The example sequence contains **16 application-page examples plus one mobile-interface example**. The final monitoring examples follow the narrative order: **earthquake center → local news → global disasters**. The examples are image captures, not a live session connected to the operational application; they should be refreshed when the corresponding UI changes.
+The example sequence contains **16 application-page examples plus one mobile-interface example**. The final monitoring examples follow the narrative order: **earthquake center → local news → global disasters**. The earlier earthquake-intelligence example (04) is a separate analytics screen from the later earthquake-center page (10). The examples are image captures, not a live session connected to the operational application; they should be refreshed when the corresponding UI changes.
 
 ## Open the presentation
 
