@@ -3256,6 +3256,27 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
     }
 
     var worker = await waitForActiveWorker(registration, expectedVersion);
+
+    // Do not report readiness until this tab is controlled by the same worker
+    // that owns the versioned offline cache; otherwise the next offline reload
+    // could still be intercepted by an older worker.
+    var controlDeadline = Date.now() + 12000;
+    var controllerVersion = '';
+    while(Date.now() < controlDeadline){
+      var controller = navigator.serviceWorker.controller;
+      if(controller){
+        try{
+          var controllerInfo = await requestWorkerMessage(controller,{type:'EOC_GET_VERSION'},null,3000);
+          controllerVersion = controllerInfo.version || '';
+          if(controllerVersion === expectedVersion) break;
+        }catch(_error){}
+      }
+      await new Promise(function(resolve){ window.setTimeout(resolve,250); });
+    }
+    if(controllerVersion !== expectedVersion){
+      throw new Error('تم تثبيت التخزين لكن الصفحة ما زالت تحت تحكم نسخة قديمة. حدّث الصفحة باستخدام Ctrl + F5 ثم أعد المحاولة.');
+    }
+
     if(navigator.onLine){
       // Refresh the HTML shell in the same versioned cache before marking it ready.
       var shell = await fetch(new URL('index.html',base).href,{cache:'no-store'});
