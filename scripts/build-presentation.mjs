@@ -177,21 +177,21 @@ async function assertAssetsExist() {
 
 async function validateLocalMediaReferences(html) {
   const references = [];
-  const tags = [...html.matchAll(/<(img|video|source|audio|iframe)\\b[^>]*>/gi)].map(([tag]) => tag);
+  const tags = [...html.matchAll(/<(img|video|source|audio|iframe)\b[^>]*>/gi)].map(([tag]) => tag);
 
   for (const tag of tags) {
     const element = (tag.match(/^<([a-z]+)/i) ?? [])[1]?.toLowerCase();
     const candidates = ["src", "data-src", "poster"]
-      .map((attribute) => tag.match(new RegExp("\\\\b" + attribute + "=[\\\"']([^\\\"']+)[\\\"']", "i"))?.[1])
+      .map((attribute) => tag.match(new RegExp("\\b" + attribute + "=[\\\"']([^\\\"']+)[\\\"']", "i"))?.[1])
       .filter(Boolean);
 
     for (const source of candidates) {
       if (/^(?:data:|blob:|#)/i.test(source)) continue;
-      if (/^(?:https?:)?\\/\\//i.test(source)) {
+      if (/^(?:https?:)?\/\//i.test(source)) {
         fail(`external ${element} media cannot be guaranteed offline: ${source}`);
       }
 
-      const normalized = source.replace(/^\\.\\//, "").replace(/^deploy\\//, "");
+      const normalized = source.replace(/^\.\//, "").replace(/^deploy\//, "");
       if (!normalized.startsWith("assets/")) {
         fail(`local ${element} media must be stored under deploy/assets/: ${source}`);
       }
@@ -209,7 +209,7 @@ async function validateLocalMediaReferences(html) {
   }
 
   // Video platforms and remote embeds are not downloadable as a dependable offline file.
-  for (const iframe of html.matchAll(/<iframe\\b[^>]*src=[\\\"']([^\\\"']+)[\\\"'][^>]*>/gi)) {
+  for (const iframe of html.matchAll(/<iframe\b[^>]*src=[\\\"']([^\\\"']+)[\\\"'][^>]*>/gi)) {
     if (/^(?:https?:)?\\/\\//i.test(iframe[1])) {
       fail(`remote iframe cannot be guaranteed offline: ${iframe[1]}. Add a local video file under deploy/assets/ instead.`);
     }
