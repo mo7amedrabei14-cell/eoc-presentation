@@ -182,7 +182,7 @@ async function validateLocalMediaReferences(html) {
   for (const tag of tags) {
     const element = (tag.match(/^<([a-z]+)/i) ?? [])[1]?.toLowerCase();
     const candidates = ["src", "data-src", "poster"]
-      .map((attribute) => tag.match(new RegExp(\`\\b\${attribute}=["']([^"']+)["']\`, "i"))?.[1])
+      .map((attribute) => tag.match(new RegExp("\\b" + attribute + "=[\"']([^\"']+)[\"']", "i"))?.[1])
       .filter(Boolean);
 
     for (const source of candidates) {
