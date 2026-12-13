@@ -9,10 +9,17 @@ const ASSET_DIR = path.join(ROOT, "deploy", "assets", "live-examples");
 const ASSETS_ROOT = path.join(ROOT, "deploy", "assets");
 const DEPLOY_DIR = path.join(ROOT, "deploy");
 const SERVICE_WORKER_SOURCE = path.join(ROOT, "sw.js");
-const OFFLINE_MEDIA_EXTENSIONS = new Set([
-  ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif",
-  ".mp4", ".webm", ".mov", ".m4v", ".ogv",
-  ".mp3", ".wav", ".ogg", ".m4a", ".aac"
+const OFFLINE_ASSET_EXTENSIONS = new Set([
+  // Images and graphics
+  ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif", ".ico",
+  // Video and streaming segments
+  ".mp4", ".webm", ".mov", ".m4v", ".ogv", ".m3u8", ".mpd", ".ts", ".m4s",
+  // Audio and captions
+  ".mp3", ".wav", ".ogg", ".m4a", ".aac", ".vtt", ".srt",
+  // Local page resources and documents
+  ".css", ".js", ".mjs", ".json", ".html", ".htm", ".pdf", ".txt", ".csv", ".xml", ".wasm", ".webmanifest",
+  // Fonts
+  ".woff", ".woff2", ".ttf", ".otf", ".eot"
 ]);
 
 const EXPECTED_SLIDES = [
@@ -96,12 +103,12 @@ async function collectOfflineAssets(directory = ASSETS_ROOT, parent = "") {
       continue;
     }
 
-    if (!entry.isFile() || !OFFLINE_MEDIA_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+    if (!entry.isFile() || !OFFLINE_ASSET_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       continue;
     }
 
     const info = await stat(fullPath);
-    if (info.size === 0) fail(`empty offline media file: assets/${relativePath}`);
+    if (info.size === 0) fail(`empty offline asset: assets/${relativePath}`);
     assets.push(path.posix.join("assets", relativePath));
   }
 
@@ -110,7 +117,7 @@ async function collectOfflineAssets(directory = ASSETS_ROOT, parent = "") {
 
 async function generateOfflinePackage(sourceHtml) {
   const assets = await collectOfflineAssets();
-  if (!assets.length) fail("no local image or video assets were found for offline use");
+  if (!assets.length) fail("no local offline assets were found under deploy/assets");
 
   const hash = createHash("sha256").update(sourceHtml);
   for (const asset of assets) {
@@ -188,21 +195,21 @@ async function validateLocalMediaReferences(html) {
     for (const source of candidates) {
       if (/^(?:data:|blob:|#)/i.test(source)) continue;
       if (/^(?:https?:)?\/\//i.test(source)) {
-        fail(`external ${element} media cannot be guaranteed offline: ${source}`);
+        fail(`external ${element} resource cannot be guaranteed offline: ${source}`);
       }
 
       const normalized = source.replace(/^\.\//, "").replace(/^deploy\//, "");
       if (!normalized.startsWith("assets/")) {
-        fail(`local ${element} media must be stored under deploy/assets/: ${source}`);
+        fail(`local ${element} resource must be stored under deploy/assets/: ${source}`);
       }
 
       const fullPath = path.join(DEPLOY_DIR, normalized);
       try {
         const info = await stat(fullPath);
-        if (!info.isFile() || info.size === 0) fail(`missing or empty media referenced by the deck: ${source}`);
+        if (!info.isFile() || info.size === 0) fail(`missing or empty local resource referenced by the deck: ${source}`);
       } catch (error) {
         if (error?.message?.startsWith("Presentation build failed:")) throw error;
-        fail(`missing local media referenced by the deck: ${source}`);
+        fail(`missing local resource referenced by the deck: ${source}`);
       }
       references.push(normalized);
     }
@@ -258,7 +265,7 @@ async function main() {
   await writeFile(path.join(DEPLOY_DIR, "eoc-command-deck.html"), versionedHtml, "utf8");
 
   console.log(`Presentation build OK: ${EXPECTED_SLIDES.length} slides, ${EXPECTED_IMAGES.length} verified screenshots.`);
-  console.log(`Offline package OK: ${offline.assets.length} local media assets, cache version ${offline.version}.`);
+  console.log(`Offline package OK: ${offline.assets.length} local assets, cache version ${offline.version}.`);
   console.log("Generated deploy/index.html, deploy/eoc-command-deck.html, offline-assets.json and sw.js.");
 }
 
