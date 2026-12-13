@@ -15,7 +15,7 @@ function isInsideScope(url) {
 
 function mimeLooksWrong(url, response) {
   const path = new URL(url).pathname.toLowerCase();
-  const media = /\.(?:png|jpe?g|webp|gif|svg|avif|mp4|webm|mov|m4v|ogv|mp3|wav|ogg|m4a|aac)$/.test(path);
+  const media = /\.(?:png|jpe?g|webp|gif|svg|avif|ico|mp4|webm|mov|m4v|ogv|m3u8|mpd|ts|m4s|mp3|wav|ogg|m4a|aac|vtt|srt)$/.test(path);
   const type = response.headers.get("content-type") || "";
   return media && /text\/html/i.test(type);
 }
@@ -96,6 +96,14 @@ async function prepareOfflinePackage(port) {
     cached: total - failures.length,
     failures
   };
+  // Replace the previous offline copy only after every asset is cached.
+  if (failures.length === 0 && done === total) {
+    const names = await caches.keys();
+    await Promise.all(names
+      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+      .map((name) => caches.delete(name)));
+  }
+
   send(port, result);
   return result;
 }
@@ -104,14 +112,20 @@ self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
 
+async function matchPreviousCache(request) {
+  const names = await caches.keys();
+  for (const name of names) {
+    if (!name.startsWith(CACHE_PREFIX) || name === CACHE_NAME) continue;
+    const previous = await caches.open(name);
+    const response = await previous.match(request, { ignoreSearch: true });
+    if (response) return response;
+  }
+  return null;
+}
+
 self.addEventListener("activate", (event) => {
-  event.waitUntil((async () => {
-    const names = await caches.keys();
-    await Promise.all(names
-      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
-      .map((name) => caches.delete(name)));
-    await self.clients.claim();
-  })());
+  // Keep the last complete offline copy until the new version is fully cached.
+  event.waitUntil(self.clients.claim());
 });
 
 function createRangeResponse(cachedResponse, rangeHeader) {
@@ -185,7 +199,8 @@ self.addEventListener("fetch", (event) => {
     // Support video seeking from a complete locally cached media file.
     const rangeHeader = request.headers.get("range");
     if (rangeHeader) {
-      const fullResponse = await cache.match(new Request(url.href));
+      const fullRequest = new Request(url.href);
+      const fullResponse = await cache.match(fullRequest) || await matchPreviousCache(fullRequest);
       if (fullResponse) return createRangeResponse(fullResponse, rangeHeader);
       try {
         return await fetch(request);
@@ -203,6 +218,8 @@ self.addEventListener("fetch", (event) => {
       } catch (_error) {
         return (await cache.match(request)) ||
           (await cache.match(new URL("./index.html", OFFLINE_SCOPE).href)) ||
+          (await matchPreviousCache(request)) ||
+          (await matchPreviousCache(new Request(new URL("./index.html", OFFLINE_SCOPE).href))) ||
           new Response("This presentation has not been saved for offline use yet.", {
             status: 503,
             headers: { "Content-Type": "text/plain; charset=utf-8" }
@@ -220,6 +237,8 @@ self.addEventListener("fetch", (event) => {
       }
       return response;
     } catch (_error) {
+      const previous = await matchPreviousCache(request);
+      if (previous) return previous;
       return new Response(null, { status: 503, statusText: "Offline asset is not cached" });
     }
   })());
