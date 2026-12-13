@@ -1,11 +1,19 @@
-import { access, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = path.join(ROOT, "eoc-command-deck.html");
 const ASSET_DIR = path.join(ROOT, "deploy", "assets", "live-examples");
+const ASSETS_ROOT = path.join(ROOT, "deploy", "assets");
 const DEPLOY_DIR = path.join(ROOT, "deploy");
+const SERVICE_WORKER_SOURCE = path.join(ROOT, "sw.js");
+const OFFLINE_MEDIA_EXTENSIONS = new Set([
+  ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif",
+  ".mp4", ".webm", ".mov", ".m4v", ".ogv",
+  ".mp3", ".wav", ".ogg", ".m4a", ".aac"
+]);
 
 const EXPECTED_SLIDES = [
   "s01",
@@ -72,6 +80,59 @@ const EXPECTED_IMAGES = [
   "16-system-audit-log.png",
   "17-mobile-interface.png"
 ];
+
+async function collectOfflineAssets(directory = ASSETS_ROOT, parent = "") {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const assets = [];
+
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    const relativePath = parent ? path.posix.join(parent, entry.name) : entry.name;
+
+    if (entry.isDirectory()) {
+      assets.push(...await collectOfflineAssets(fullPath, relativePath));
+      continue;
+    }
+
+    if (!entry.isFile() || !OFFLINE_MEDIA_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+      continue;
+    }
+
+    const info = await stat(fullPath);
+    if (info.size === 0) fail(`empty offline media file: assets/${relativePath}`);
+    assets.push(relativePath);
+  }
+
+  return assets.sort((a, b) => a.localeCompare(b));
+}
+
+async function generateOfflinePackage(sourceHtml) {
+  const assets = await collectOfflineAssets();
+  if (!assets.length) fail("no local image or video assets were found for offline use");
+
+  const hash = createHash("sha256").update(sourceHtml);
+  for (const asset of assets) {
+    hash.update(asset);
+    hash.update(await readFile(path.join(ASSETS_ROOT, asset)));
+  }
+  const version = hash.digest("hex").slice(0, 16);
+
+  const manifest = { version, assets };
+  await writeFile(
+    path.join(DEPLOY_DIR, "offline-assets.json"),
+    JSON.stringify(manifest, null, 2) + "\\n",
+    "utf8"
+  );
+
+  const workerTemplate = await readFile(SERVICE_WORKER_SOURCE, "utf8");
+  if (!workerTemplate.includes("__EOC_CACHE_VERSION__")) {
+    fail("service worker cache-version placeholder is missing");
+  }
+  const worker = workerTemplate.replaceAll("__EOC_CACHE_VERSION__", version);
+  await writeFile(path.join(DEPLOY_DIR, "sw.js"), worker, "utf8");
+
+  return { version, assets };
+}
 
 function fail(message) {
   throw new Error(`Presentation build failed: ${message}`);
@@ -147,8 +208,11 @@ async function main() {
   await writeFile(path.join(DEPLOY_DIR, "index.html"), deployedHtml, "utf8");
   await writeFile(path.join(DEPLOY_DIR, "eoc-command-deck.html"), deployedHtml, "utf8");
 
+  const offline = await generateOfflinePackage(sourceHtml);
+
   console.log(`Presentation build OK: ${EXPECTED_SLIDES.length} slides, ${EXPECTED_IMAGES.length} verified screenshots.`);
-  console.log("Generated deploy/index.html and deploy/eoc-command-deck.html from eoc-command-deck.html.");
+  console.log(`Offline package OK: ${offline.assets.length} local media assets, cache version ${offline.version}.`);
+  console.log("Generated deploy/index.html, deploy/eoc-command-deck.html, offline-assets.json and sw.js.");
 }
 
 main().catch((error) => {
