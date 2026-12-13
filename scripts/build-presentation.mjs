@@ -43,7 +43,9 @@ const EXPECTED_SLIDES = [
   "live-example-human-resources",
   "s17",
   "live-example-earthquake-center",
+  "s17-local-news",
   "live-example-local-news",
+  "s17-global-disasters",
   "live-example-global-disasters",
   "s18",
   "s19",
@@ -173,6 +175,49 @@ async function assertAssetsExist() {
   }
 }
 
+function validateLocalMediaReferences(html) {
+  const references = [];
+  const tags = [...html.matchAll(/<(img|video|source|audio|iframe)\\b[^>]*>/gi)].map(([tag]) => tag);
+
+  for (const tag of tags) {
+    const element = (tag.match(/^<([a-z]+)/i) ?? [])[1]?.toLowerCase();
+    const candidates = ["src", "data-src", "poster"]
+      .map((attribute) => tag.match(new RegExp("\\\\b" + attribute + "=[\\\"']([^\\\"']+)[\\\"']", "i"))?.[1])
+      .filter(Boolean);
+
+    for (const source of candidates) {
+      if (/^(?:data:|blob:|#)/i.test(source)) continue;
+      if (/^(?:https?:)?\\/\\//i.test(source)) {
+        fail(`external ${element} media cannot be guaranteed offline: ${source}`);
+      }
+
+      const normalized = source.replace(/^\\.\\//, "").replace(/^deploy\\//, "");
+      if (!normalized.startsWith("assets/")) {
+        fail(`local ${element} media must be stored under deploy/assets/: ${source}`);
+      }
+
+      const fullPath = path.join(DEPLOY_DIR, normalized);
+      try {
+        const info = await stat(fullPath);
+        if (!info.isFile() || info.size === 0) fail(`missing or empty media referenced by the deck: ${source}`);
+      } catch (error) {
+        if (error?.message?.startsWith("Presentation build failed:")) throw error;
+        fail(`missing local media referenced by the deck: ${source}`);
+      }
+      references.push(normalized);
+    }
+  }
+
+  // Video platforms and remote embeds are not downloadable as a dependable offline file.
+  for (const iframe of html.matchAll(/<iframe\\b[^>]*src=[\\\"']([^\\\"']+)[\\\"'][^>]*>/gi)) {
+    if (/^(?:https?:)?\\/\\//i.test(iframe[1])) {
+      fail(`remote iframe cannot be guaranteed offline: ${iframe[1]}. Add a local video file under deploy/assets/ instead.`);
+    }
+  }
+
+  return references;
+}
+
 function getScreenshotReferences(html, prefix) {
   const tags = [...html.matchAll(/<img\b[^>]*class=["'][^"']*\blive-example-image\b[^"']*["'][^>]*>/gi)]
     .map(([tag]) => tag);
@@ -195,6 +240,7 @@ function getScreenshotReferences(html, prefix) {
 
 async function main() {
   const sourceHtml = await readFile(SOURCE, "utf8");
+  validateLocalMediaReferences(sourceHtml);
   assertSlideOrder(sourceHtml, "source deck");
   getScreenshotReferences(sourceHtml, "deploy/assets");
   await assertAssetsExist();
@@ -209,6 +255,11 @@ async function main() {
   await writeFile(path.join(DEPLOY_DIR, "eoc-command-deck.html"), deployedHtml, "utf8");
 
   const offline = await generateOfflinePackage(sourceHtml);
+  const versionMeta = '<meta name="eoc-offline-version" content="' + offline.version + '">';
+  if (!deployedHtml.includes("</head>")) fail("presentation head closing tag was not found");
+  const versionedHtml = deployedHtml.replace("</head>", versionMeta + "\\n</head>");
+  await writeFile(path.join(DEPLOY_DIR, "index.html"), versionedHtml, "utf8");
+  await writeFile(path.join(DEPLOY_DIR, "eoc-command-deck.html"), versionedHtml, "utf8");
 
   console.log(`Presentation build OK: ${EXPECTED_SLIDES.length} slides, ${EXPECTED_IMAGES.length} verified screenshots.`);
   console.log(`Offline package OK: ${offline.assets.length} local media assets, cache version ${offline.version}.`);
