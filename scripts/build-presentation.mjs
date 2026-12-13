@@ -184,11 +184,11 @@ async function assertAssetsExist() {
 
 async function validateLocalMediaReferences(html) {
   const references = [];
-  const tags = [...html.matchAll(/<(img|video|source|audio|iframe|script|link)\b[^>]*>/gi)].map(([tag]) => tag);
+  const tags = [...html.matchAll(/<(img|video|source|audio|iframe|script|link|track)\b[^>]*>/gi)].map(([tag]) => tag);
 
   for (const tag of tags) {
     const element = (tag.match(/^<([a-z]+)/i) ?? [])[1]?.toLowerCase();
-    const attributes = element === "link" ? ["href"] : ["src", "data-src", "poster"];
+    const attributes = element === "link" ? ["href"] : element === "track" ? ["src"] : ["src", "data-src", "poster"];
     const candidates = attributes
       .map((attribute) => tag.match(new RegExp("\\b" + attribute + "=[\"']([^\"']+)[\"']", "i"))?.[1])
       .filter(Boolean);
