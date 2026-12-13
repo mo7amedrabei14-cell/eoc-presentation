@@ -175,7 +175,7 @@ async function assertAssetsExist() {
   }
 }
 
-function validateLocalMediaReferences(html) {
+async function validateLocalMediaReferences(html) {
   const references = [];
   const tags = [...html.matchAll(/<(img|video|source|audio|iframe)\\b[^>]*>/gi)].map(([tag]) => tag);
 
@@ -240,7 +240,7 @@ function getScreenshotReferences(html, prefix) {
 
 async function main() {
   const sourceHtml = await readFile(SOURCE, "utf8");
-  validateLocalMediaReferences(sourceHtml);
+  await validateLocalMediaReferences(sourceHtml);
   assertSlideOrder(sourceHtml, "source deck");
   getScreenshotReferences(sourceHtml, "deploy/assets");
   await assertAssetsExist();
