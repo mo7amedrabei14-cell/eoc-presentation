@@ -120,7 +120,7 @@ async function generateOfflinePackage(sourceHtml) {
   const manifest = { version, assets };
   await writeFile(
     path.join(DEPLOY_DIR, "offline-assets.json"),
-    JSON.stringify(manifest, null, 2) + "\\n",
+    JSON.stringify(manifest, null, 2) + "\n",
     "utf8"
   );
 
