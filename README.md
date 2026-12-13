@@ -44,6 +44,14 @@ Then open [http://localhost:8000/eoc-command-deck.html](http://localhost:8000/eo
 
 The root `index.html` is a small redirect to the presentation file.
 
+## Use the presentation offline
+
+The published deck prepares an offline copy automatically when it is opened in a supported browser over HTTPS. The **Offline** control in the top bar shows the download progress. Wait until it says **Ready offline / جاهز دون إنترنت** before leaving the internet connection.
+
+The offline package contains the presentation pages, the service worker, the asset manifest, and every local image/video/audio file found under `deploy/assets/`. The build regenerates a versioned cache whenever the presentation or its media changes. The same browser profile and device must be used for the online preparation and the offline presentation; clearing site data or browser storage removes the saved copy.
+
+The current deck contains 17 local screenshot images and no embedded video files. To add a video for offline playback, commit the video file under `deploy/assets/` (for example `deploy/assets/media/operations-demo.mp4`) and reference that local path from the presentation source. Supported local media extensions are PNG, JPG/JPEG, WebP, GIF, SVG, AVIF, MP4, WebM, MOV, M4V, OGV, MP3, WAV, OGG, M4A and AAC. Remote video embeds such as YouTube links are not downloaded by this feature and cannot be relied on offline.
+
 ## Update the application-screen examples
 
 Place example screenshots in:
