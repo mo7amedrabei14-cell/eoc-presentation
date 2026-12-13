@@ -100,7 +100,7 @@ async function collectOfflineAssets(directory = ASSETS_ROOT, parent = "") {
 
     const info = await stat(fullPath);
     if (info.size === 0) fail(`empty offline media file: assets/${relativePath}`);
-    assets.push(relativePath);
+    assets.push(path.posix.join("assets", relativePath));
   }
 
   return assets.sort((a, b) => a.localeCompare(b));
@@ -113,7 +113,7 @@ async function generateOfflinePackage(sourceHtml) {
   const hash = createHash("sha256").update(sourceHtml);
   for (const asset of assets) {
     hash.update(asset);
-    hash.update(await readFile(path.join(ASSETS_ROOT, asset)));
+    hash.update(await readFile(path.join(DEPLOY_DIR, asset)));
   }
   const version = hash.digest("hex").slice(0, 16);
 
