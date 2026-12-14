@@ -3570,6 +3570,7 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
   }
 
   async function initializeOfflineSupport(){
+    if(offlineTask) return;
     if(!window.isSecureContext || !('serviceWorker' in navigator) || !('MessageChannel' in window)){
       offlineState = 'unsupported';
       offlineError = 'استخدم Chrome أو Edge عبر HTTPS.';
