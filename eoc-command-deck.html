@@ -889,6 +889,56 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
   #offlineBtn span{display:inline;font-size:9px;max-width:78px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 @media (max-width:380px){#offlineBtn span{display:none}}
+
+/* Consistent typography and original-resolution screenshot viewer. */
+.live-example-slide,
+.live-example-slide .live-example-kicker,
+.live-example-slide .live-example-heading h2,
+.live-example-slide .live-example-heading p,
+.live-example-slide .live-example-placeholder-status,
+.live-example-slide .live-example-placeholder strong,
+.live-example-slide .live-example-placeholder-copy,
+.live-example-slide .live-example-placeholder small,
+.live-example-slide .live-example-image-error,
+.live-example-slide .live-example-retry{
+  font-family:var(--sans)!important;
+}
+.live-example-kicker{
+  font-size:clamp(30px,4.2vw,52px)!important;
+  font-weight:700!important;
+  letter-spacing:0!important;
+  line-height:1.22!important;
+}
+.live-example-image{cursor:zoom-in}
+.live-example-image:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#imageLightbox{
+  position:fixed;inset:0;z-index:250;box-sizing:border-box;
+  width:100vw;height:100vh;max-width:none;max-height:none;
+  margin:0;padding:clamp(48px,5vh,64px) clamp(12px,3vw,40px) 24px;
+  border:0;border-radius:0;background:rgba(5,7,12,.97);color:#fff;
+  overflow:auto;place-items:center;
+}
+#imageLightbox[open]{display:grid}
+#imageLightbox::backdrop{background:rgba(5,7,12,.96);backdrop-filter:blur(10px)}
+#imageLightbox img{
+  display:block;width:auto;height:auto;max-width:100%;
+  max-height:calc(100vh - 112px);object-fit:contain;
+  image-rendering:auto;box-shadow:0 18px 70px rgba(0,0,0,.42);
+}
+#imageLightbox .image-lightbox-close{
+  position:fixed;top:max(12px,env(safe-area-inset-top));
+  inset-inline-end:max(12px,env(safe-area-inset-right));z-index:1;
+  display:grid;place-items:center;width:44px;height:44px;
+  border:1px solid rgba(255,255,255,.28);border-radius:50%;
+  background:rgba(20,24,32,.88);color:#fff;font:400 28px/1 var(--sans);
+  cursor:pointer;backdrop-filter:blur(12px);
+}
+#imageLightbox .image-lightbox-close:hover{background:rgba(60,66,78,.96)}
+@media (max-width:640px){
+  #imageLightbox{padding:56px 8px 12px}
+  #imageLightbox img{max-width:100%;max-height:calc(100vh - 72px)}
+}
+
 </style>
 </head>
 <body>
@@ -2918,6 +2968,8 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
   langBtn.addEventListener('click', function(){ applyLang(lang === 'ar' ? 'en' : 'ar'); refitCurrentSlide(); });
 
   document.addEventListener('keydown', function(e){
+    var imageViewer = document.getElementById('imageLightbox');
+    if(imageViewer && imageViewer.open) return;
     var k = e.key;
     if(k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown' || k === ' ' || k === 'Enter'){ e.preventDefault(); k==='Enter'&&idx===total-1 ? go(0,true) : next(); }
     else if(k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp'){ e.preventDefault(); prev(); }
@@ -3107,6 +3159,63 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
       }else{
         image.dataset.failed = 'true';
         showImageFailure(image);
+      }
+    });
+  });
+
+  /* Open each real screenshot from its original PNG in a full-viewport viewer. */
+  var imageLightbox = document.createElement('dialog');
+  imageLightbox.id = 'imageLightbox';
+  imageLightbox.setAttribute('aria-label', lang === 'ar' ? 'عرض الصورة بالحجم الكامل' : 'Full-size image viewer');
+  imageLightbox.innerHTML = '<button class="image-lightbox-close" type="button" aria-label="إغلاق الصورة">×</button><img alt="" decoding="async">';
+  document.body.appendChild(imageLightbox);
+
+  var imageLightboxImage = imageLightbox.querySelector('img');
+  var imageLightboxClose = imageLightbox.querySelector('.image-lightbox-close');
+  var resumePlaybackAfterImage = false;
+
+  function openImageLightbox(image){
+    if(!image || imageLightbox.open) return;
+    var source = image.currentSrc || image.src || image.dataset.src;
+    if(!source) return;
+
+    resumePlaybackAfterImage = !!playing;
+    if(playing) stopAuto();
+
+    imageLightboxImage.src = source;
+    imageLightboxImage.alt = image.alt || '';
+    imageLightbox.setAttribute('aria-label', lang === 'ar' ? 'عرض الصورة بالحجم الكامل' : 'Full-size image viewer');
+    imageLightboxClose.setAttribute('aria-label', lang === 'ar' ? 'إغلاق الصورة' : 'Close image');
+    imageLightbox.showModal();
+    imageLightboxClose.focus();
+  }
+
+  imageLightboxClose.addEventListener('click', function(){
+    imageLightbox.close();
+  });
+  imageLightbox.addEventListener('click', function(event){
+    if(event.target === imageLightbox) imageLightbox.close();
+  });
+  imageLightbox.addEventListener('close', function(){
+    imageLightboxImage.removeAttribute('src');
+    if(resumePlaybackAfterImage){
+      resumePlaybackAfterImage = false;
+      startAuto();
+    }
+  });
+
+  document.querySelectorAll('.live-example-image').forEach(function(image){
+    image.tabIndex = 0;
+    image.setAttribute('role','button');
+    image.setAttribute('aria-label', lang === 'ar' ? 'فتح الصورة بالحجم الكامل' : 'Open image full screen');
+    image.addEventListener('click', function(event){
+      event.preventDefault();
+      openImageLightbox(image);
+    });
+    image.addEventListener('keydown', function(event){
+      if(event.key === 'Enter' || event.key === ' '){
+        event.preventDefault();
+        openImageLightbox(image);
       }
     });
   });
