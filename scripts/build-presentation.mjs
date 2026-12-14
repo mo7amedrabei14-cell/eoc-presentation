@@ -119,7 +119,15 @@ async function generateOfflinePackage(sourceHtml) {
   const assets = await collectOfflineAssets();
   if (!assets.length) fail("no local offline assets were found under deploy/assets");
 
-  const hash = createHash("sha256").update(sourceHtml);
+  const workerTemplate = await readFile(SERVICE_WORKER_SOURCE, "utf8");
+  if (!workerTemplate.includes("__EOC_CACHE_VERSION__")) {
+    fail("service worker cache-version placeholder is missing");
+  }
+
+  // The version must cover every executable part of the offline package.
+  // Otherwise a browser can keep an older worker while the HTML expects a
+  // newer cache protocol but both still advertise the same cache version.
+  const hash = createHash("sha256").update(sourceHtml).update(workerTemplate);
   for (const asset of assets) {
     hash.update(asset);
     hash.update(await readFile(path.join(DEPLOY_DIR, asset)));
@@ -133,10 +141,6 @@ async function generateOfflinePackage(sourceHtml) {
     "utf8"
   );
 
-  const workerTemplate = await readFile(SERVICE_WORKER_SOURCE, "utf8");
-  if (!workerTemplate.includes("__EOC_CACHE_VERSION__")) {
-    fail("service worker cache-version placeholder is missing");
-  }
   const worker = workerTemplate.replaceAll("__EOC_CACHE_VERSION__", version);
   await writeFile(path.join(DEPLOY_DIR, "sw.js"), worker, "utf8");
 
