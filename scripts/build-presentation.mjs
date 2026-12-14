@@ -1,6 +1,7 @@
 import { access, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { Script } from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -120,6 +121,7 @@ async function generateOfflinePackage(sourceHtml) {
   if (!assets.length) fail("no local offline assets were found under deploy/assets");
 
   const workerTemplate = await readFile(SERVICE_WORKER_SOURCE, "utf8");
+  validateJavaScriptSyntax(workerTemplate, "sw.js");
   if (!workerTemplate.includes("__EOC_CACHE_VERSION__")) {
     fail("service worker cache-version placeholder is missing");
   }
@@ -149,6 +151,37 @@ async function generateOfflinePackage(sourceHtml) {
 
 function fail(message) {
   throw new Error(`Presentation build failed: ${message}`);
+}
+
+function validateJavaScriptSyntax(source, label) {
+  try {
+    new Script(source, { filename: label });
+  } catch (error) {
+    fail(`${label} contains a JavaScript syntax error: ${error.message}`);
+  }
+}
+
+function validateInlineScripts(html) {
+  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+    .filter(([, attributes]) => !/\\bsrc\\s*=/i.test(attributes));
+
+  if (!scripts.length) fail("no inline presentation script was found");
+  for (let index = 0; index < scripts.length; index += 1) {
+    validateJavaScriptSyntax(scripts[index][2], `eoc-command-deck inline script #${index + 1}`);
+  }
+}
+
+function validateExampleTypography(html) {
+  const required = [
+    "#deck .live-example-slide .live-example-heading > h2{",
+    "#deck .live-example-slide .live-example-heading > p{",
+    "font-family:var(--sans)!important;",
+    "font-size:clamp(30px,4.2vw,52px)!important;",
+    "font-size:clamp(15px,1.5vw,17.5px)!important;"
+  ];
+  for (const token of required) {
+    if (!html.includes(token)) fail(`example typography rule is missing: ${token}`);
+  }
 }
 
 function getSlideIds(html) {
@@ -247,6 +280,8 @@ function getScreenshotReferences(html, prefix) {
 
 async function main() {
   const sourceHtml = await readFile(SOURCE, "utf8");
+  validateInlineScripts(sourceHtml);
+  validateExampleTypography(sourceHtml);
   await validateLocalMediaReferences(sourceHtml);
   assertSlideOrder(sourceHtml, "source deck");
   getScreenshotReferences(sourceHtml, "deploy/assets");
