@@ -3212,22 +3212,30 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
   }
 
   async function waitForActiveWorker(registration, expectedVersion){
-    var deadline = Date.now() + 20000;
+    var deadline = Date.now() + 45000;
     var lastVersion = '';
+    var lastState = '';
     while(Date.now() < deadline){
-      var worker = registration.active;
-      if(worker && worker.state === 'activated'){
+      // Prefer a newly installing/waiting worker over the still-active old one.
+      // A registration can temporarily expose both during an update.
+      var candidates = [registration.installing, registration.waiting, registration.active];
+      for(var i=0;i<candidates.length;i++){
+        var worker = candidates[i];
+        if(!worker || worker.state !== 'activated') continue;
         try{
           var result = await requestWorkerMessage(worker, {type:'EOC_GET_VERSION'}, null, 5000);
           lastVersion = result.version || '';
+          lastState = worker.state;
           if(lastVersion === expectedVersion) return worker;
-        }catch(_error){}
+        }catch(error){
+          lastState = worker.state + ': ' + (error && error.message ? error.message : String(error));
+        }
       }
       await new Promise(function(resolve){ window.setTimeout(resolve,300); });
     }
     throw new Error(lastVersion
-      ? ('إصدار التخزين (' + lastVersion + ') لا يطابق نسخة العرض (' + expectedVersion + '). حدّث الصفحة تحديثًا كاملًا ثم أعد المحاولة.')
-      : 'لم يتم تفعيل Service Worker. افتح الرابط مع الإنترنت ثم أعد تحميل الصفحة.');
+      ? ('إصدار التخزين (' + lastVersion + ') لا يطابق نسخة العرض (' + expectedVersion + '). تم فحص العامل حتى حالة: ' + lastState + '. أعد تحميل الصفحة بعد اكتمال النشر.')
+      : ('لم يتم تفعيل Service Worker خلال 45 ثانية. حالة العامل: ' + (lastState || 'غير متاحة') + '. تحقق من الاتصال ثم أعد تحميل الصفحة.'));
   }
 
   async function ensureOfflineWorker(){
@@ -3250,7 +3258,11 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
         scope: base.pathname,
         updateViaCache: 'none'
       });
+      // Force a script update check before reading registration.active.
       await registration.update();
+      if(registration.installing){
+        offlineError = 'يتم تحديث مكوّن التخزين إلى النسخة المنشورة…';
+      }
     }else if(!registration){
       throw new Error('لم يتم تثبيت دعم Offline على هذا الجهاز. افتح العرض مرة واحدة بالإنترنت أولًا.');
     }
