@@ -162,8 +162,8 @@ function validateJavaScriptSyntax(source, label) {
 }
 
 function validateInlineScripts(html) {
-  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-    .filter(([, attributes]) => !/\\bsrc\\s*=/i.test(attributes));
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter(([, attributes]) => !/\bsrc\s*=/i.test(attributes));
 
   if (!scripts.length) fail("no inline presentation script was found");
   for (let index = 0; index < scripts.length; index += 1) {
