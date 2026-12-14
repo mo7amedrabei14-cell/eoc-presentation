@@ -950,6 +950,39 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
   letter-spacing:normal!important;
 }
 
+
+/* The complete example heading uses the same type system as standard content slides. */
+#deck .live-example-slide .live-example-heading,
+#deck .live-example-slide .live-example-heading > *,
+#deck .live-example-slide .live-example-heading > .live-example-kicker,
+#deck .live-example-slide .live-example-heading > h2,
+#deck .live-example-slide .live-example-heading > p{
+  font-family:var(--sans)!important;
+}
+#deck .live-example-slide .live-example-heading > h2{
+  font-size:clamp(30px,4.2vw,52px)!important;
+  font-style:normal!important;
+  font-weight:700!important;
+  line-height:1.22!important;
+  letter-spacing:normal!important;
+}
+#deck .live-example-slide .live-example-heading > p{
+  font-size:clamp(15px,1.5vw,17.5px)!important;
+  font-style:normal!important;
+  font-weight:400!important;
+  line-height:1.95!important;
+  letter-spacing:normal!important;
+}
+@media (max-height:760px){
+  #deck .live-example-slide .live-example-heading > h2{font-size:clamp(24px,2vw,32px)!important}
+}
+@media (max-width:960px){
+  #deck .live-example-slide .live-example-heading > h2{font-size:clamp(24px,4vw,34px)!important}
+}
+@media (max-width:640px){
+  #deck .live-example-slide .live-example-heading > h2{font-size:clamp(20px,5vw,30px)!important}
+}
+
 </style>
 </head>
 <body>
@@ -2775,6 +2808,7 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
   var offlineTotal = 0;
   var offlineTask = null;
   var offlineError = '';
+  var offlineStorageWarning = '';
   var offlineFailedFiles = [];
 
 
@@ -3275,7 +3309,7 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
     }
 
     offlineLabel.textContent = label;
-    offlineBtn.title = offlineError || label;
+    offlineBtn.title = offlineError || offlineStorageWarning || label;
     offlineBtn.setAttribute('aria-label', label);
     offlineBtn.classList.toggle('is-loading', offlineState === 'loading' || offlineState === 'checking');
     offlineBtn.classList.toggle('is-ready', offlineState === 'ready');
@@ -3333,29 +3367,60 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
 
   async function waitForActiveWorker(registration, expectedVersion){
     var deadline = Date.now() + 45000;
-    var lastVersion = '';
+    var fallback = null;
     var lastState = '';
     while(Date.now() < deadline){
-      // Prefer a newly installing/waiting worker over the still-active old one.
-      // A registration can temporarily expose both during an update.
+      // Prefer the worker carrying this page's version; otherwise keep the
+      // activated worker as a fallback so older saved pages can be inspected.
       var candidates = [registration.installing, registration.waiting, registration.active];
       for(var i=0;i<candidates.length;i++){
         var worker = candidates[i];
         if(!worker || worker.state !== 'activated') continue;
         try{
-          var result = await requestWorkerMessage(worker, {type:'EOC_GET_VERSION'}, null, 5000);
-          lastVersion = result.version || '';
-          lastState = worker.state;
-          if(lastVersion === expectedVersion) return worker;
+          var info = await requestWorkerMessage(worker,{type:'EOC_GET_VERSION'},null,5000);
+          if(!info.version) continue;
+          var item = {worker:worker,version:info.version};
+          if(info.version === expectedVersion) return item;
+          if(worker === registration.active) fallback = item;
+          lastState = worker.state + ' (' + info.version + ')';
         }catch(error){
           lastState = worker.state + ': ' + (error && error.message ? error.message : String(error));
         }
       }
+      if(fallback && !registration.installing && !registration.waiting) return fallback;
       await new Promise(function(resolve){ window.setTimeout(resolve,300); });
     }
-    throw new Error(lastVersion
-      ? ('إصدار التخزين (' + lastVersion + ') لا يطابق نسخة العرض (' + expectedVersion + '). تم فحص العامل حتى حالة: ' + lastState + '. أعد تحميل الصفحة بعد اكتمال النشر.')
-      : ('لم يتم تفعيل Service Worker خلال 45 ثانية. حالة العامل: ' + (lastState || 'غير متاحة') + '. تحقق من الاتصال ثم أعد تحميل الصفحة.'));
+    if(fallback) return fallback;
+    throw new Error('لم يتم تفعيل مكوّن التخزين خلال 45 ثانية. آخر حالة: ' + (lastState || 'غير متاحة') + '.');
+  }
+
+  function getPageOfflineVersion(){
+    var meta = document.querySelector('meta[name="eoc-offline-version"]');
+    return meta ? meta.content : '';
+  }
+
+  async function refreshPageWhenStale(base, pageVersion, workerVersion){
+    if(!navigator.onLine || pageVersion === workerVersion) return false;
+    var response;
+    try{
+      response = await fetch(new URL('index.html',base).href,{
+        cache:'no-store',
+        credentials:'same-origin'
+      });
+    }catch(_error){
+      return false;
+    }
+    if(!response.ok) return false;
+    var source = await response.text();
+    var match = source.match(/<meta\s+name=["']eoc-offline-version["']\s+content=["']([^"']+)["']/i);
+    if(!match || !match[1] || match[1] === pageVersion) return false;
+
+    // The active worker and the published shell are newer than this open tab.
+    // Reload the same entry URL so its HTML version and worker version agree.
+    var target = new URL(window.location.href);
+    target.searchParams.set('eoc-refresh-version',match[1]);
+    window.location.replace(target.href);
+    throw new Error('تم اكتشاف إصدار أحدث للعرض. جارٍ تحميل النسخة المتوافقة تلقائيًا…');
   }
 
   async function ensureOfflineWorker(){
@@ -3366,55 +3431,66 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
     }
 
     var base = offlineBaseUrl();
-    var versionMeta = document.querySelector('meta[name="eoc-offline-version"]');
-    var expectedVersion = versionMeta ? versionMeta.content : '';
+    var expectedVersion = getPageOfflineVersion();
     if(!expectedVersion || expectedVersion === '__EOC_OFFLINE_VERSION__'){
-      throw new Error('نسخة الحفظ غير موجودة في الصفحة المنشورة. انتظر اكتمال نشر GitHub Pages ثم حدّث الصفحة.');
+      throw new Error('رقم إصدار الحفظ غير موجود في الصفحة المنشورة.');
     }
 
     var registration = await navigator.serviceWorker.getRegistration(base.href);
     if(navigator.onLine){
-      registration = await navigator.serviceWorker.register(new URL('sw.js', base).href, {
-        scope: base.pathname,
-        updateViaCache: 'none'
+      registration = await navigator.serviceWorker.register(new URL('sw.js',base).href,{
+        scope:base.pathname,
+        updateViaCache:'none'
       });
-      // Force a script update check before reading registration.active.
-      await registration.update();
-      if(registration.installing){
-        offlineError = 'يتم تحديث مكوّن التخزين إلى النسخة المنشورة…';
-      }
+      // An update check may fail temporarily while GitHub Pages is deploying.
+      // Keep using an already activated worker in that case.
+      try{ await registration.update(); }catch(_error){}
     }else if(!registration){
-      throw new Error('لم يتم تثبيت دعم Offline على هذا الجهاز. افتح العرض مرة واحدة بالإنترنت أولًا.');
+      throw new Error('لا توجد نسخة Offline مسجلة على هذا الجهاز. افتح العرض بالإنترنت مرة واحدة أولًا.');
     }
 
-    var worker = await waitForActiveWorker(registration, expectedVersion);
+    var active = await waitForActiveWorker(registration,expectedVersion);
+    await refreshPageWhenStale(base,expectedVersion,active.version);
+    return {
+      worker:active.worker,
+      version:expectedVersion,
+      workerVersion:active.version,
+      registration:registration
+    };
+  }
 
-    // Do not report readiness until this tab is controlled by the same worker
-    // that owns the versioned offline cache; otherwise the next offline reload
-    // could still be intercepted by an older worker.
-    var controlDeadline = Date.now() + 12000;
-    var controllerVersion = '';
-    while(Date.now() < controlDeadline){
-      var controller = navigator.serviceWorker.controller;
-      if(controller){
-        try{
-          var controllerInfo = await requestWorkerMessage(controller,{type:'EOC_GET_VERSION'},null,3000);
-          controllerVersion = controllerInfo.version || '';
-          if(controllerVersion === expectedVersion) break;
-        }catch(_error){}
+  async function inspectOfflineCache(worker,version){
+    var result = await requestWorkerMessage(
+      worker,
+      {type:'EOC_CHECK_OFFLINE',version:version},
+      null,
+      20000
+    );
+    if(result.type !== 'status') throw new Error('لم تصل نتيجة فحص النسخة المحفوظة من مكوّن التخزين.');
+    return result;
+  }
+
+  async function requestPersistentStorage(){
+    offlineStorageWarning = '';
+    if(!navigator.storage || typeof navigator.storage.persisted !== 'function'){
+      offlineStorageWarning = 'المتصفح لا يوفّر ضمان التخزين الدائم؛ قد تُحذف ملفات الموقع عند تنظيف بيانات التصفح.';
+      return false;
+    }
+
+    var persistent = false;
+    try{
+      persistent = await navigator.storage.persisted();
+      if(!persistent && typeof navigator.storage.persist === 'function'){
+        persistent = await navigator.storage.persist();
       }
-      await new Promise(function(resolve){ window.setTimeout(resolve,250); });
-    }
-    if(controllerVersion !== expectedVersion){
-      throw new Error('تم تثبيت التخزين لكن الصفحة ما زالت تحت تحكم نسخة قديمة. حدّث الصفحة باستخدام Ctrl + F5 ثم أعد المحاولة.');
+    }catch(_error){
+      persistent = false;
     }
 
-    if(navigator.onLine){
-      // Refresh the HTML shell in the same versioned cache before marking it ready.
-      var shell = await fetch(new URL('index.html',base).href,{cache:'no-store'});
-      if(!shell.ok) throw new Error('تعذّر تحديث صفحة العرض من GitHub Pages (HTTP ' + shell.status + ').');
+    if(!persistent){
+      offlineStorageWarning = 'المتصفح لم يمنح صلاحية التخزين الدائم. تجنّب حذف بيانات الموقع أو تفعيل مسحها عند إغلاق Chrome.';
     }
-    return {worker:worker,version:expectedVersion};
+    return persistent;
   }
 
   async function prepareOffline(){
@@ -3429,6 +3505,23 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
         syncOfflineButton();
 
         var installed = await ensureOfflineWorker();
+        var existing = await inspectOfflineCache(installed.worker,installed.version);
+        offlineDone = Number(existing.cached) || 0;
+        offlineTotal = Number(existing.total) || 0;
+
+        // A browser restart should only validate the saved package. Do not
+        // download the whole presentation again when every cached file exists.
+        if(existing.complete){
+          offlineState = 'ready';
+          syncOfflineButton();
+          return;
+        }
+
+        if(!navigator.onLine){
+          throw new Error('النسخة المحفوظة غير مكتملة، ولا يوجد اتصال لإعادة تنزيل الملفات الناقصة. اتصل بالإنترنت ثم اضغط تجهيز دون إنترنت.');
+        }
+
+        await requestPersistentStorage();
         offlineState = 'loading';
         syncOfflineButton();
 
@@ -3448,14 +3541,14 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
         offlineFailedFiles = Array.isArray(result.failures) ? result.failures : [];
 
         if(result.version !== installed.version){
-          throw new Error('إصدار الحزمة لا يطابق إصدار الصفحة. حدّث الصفحة وأعد المحاولة.');
+          throw new Error('إصدار الحزمة لا يطابق إصدار الصفحة. أعد تحميل العرض ثم حاول مرة أخرى.');
         }
-        if(offlineFailedFiles.length){
+        if(offlineFailedFiles.length || result.complete !== true){
           var firstFailures = offlineFailedFiles.slice(0,3).map(function(item){
-            var name = (item.url || '').split('/').pop() || 'asset';
+            var name = (item.url || item.file || '').split('/').pop() || 'asset';
             return name + (item.reason ? ': ' + item.reason : '');
           }).join(' | ');
-          offlineError = firstFailures;
+          offlineError = firstFailures || 'لم يكتمل التحقق من جميع الملفات المحفوظة.';
           offlineState = 'partial';
         }else if(offlineTotal > 0 && offlineDone === offlineTotal){
           offlineState = 'ready';
@@ -3476,23 +3569,53 @@ p.lead{font-size:clamp(15px,1.5vw,17.5px);line-height:1.95;color:var(--muted);fo
     return offlineTask;
   }
 
-  function initializeOfflineSupport(){
+  async function initializeOfflineSupport(){
     if(!window.isSecureContext || !('serviceWorker' in navigator) || !('MessageChannel' in window)){
       offlineState = 'unsupported';
       offlineError = 'استخدم Chrome أو Edge عبر HTTPS.';
       syncOfflineButton();
       return;
     }
+
     offlineState = 'checking';
+    offlineError = '';
     syncOfflineButton();
-    prepareOffline();
+    try{
+      if(navigator.storage && typeof navigator.storage.persisted === 'function'){
+        var persistent = await navigator.storage.persisted();
+        if(!persistent){
+          offlineStorageWarning = 'المتصفح لم يمنح صلاحية التخزين الدائم. تجنّب مسح بيانات الموقع عند إغلاق Chrome.';
+        }else{
+          offlineStorageWarning = '';
+        }
+      }
+
+      var installed = await ensureOfflineWorker();
+      var status = await inspectOfflineCache(installed.worker,installed.version);
+      offlineDone = Number(status.cached) || 0;
+      offlineTotal = Number(status.total) || 0;
+      offlineFailedFiles = [];
+
+      if(status.complete){
+        offlineState = 'ready';
+      }else{
+        // Startup is a read-only integrity check. Saving is explicit and runs
+        // only when the user presses the offline button.
+        offlineState = 'idle';
+        offlineError = '';
+      }
+    }catch(error){
+      offlineError = error && error.message ? error.message : String(error);
+      offlineState = offlineState === 'unsupported' ? 'unsupported' : 'error';
+    }
+    syncOfflineButton();
   }
 
   offlineBtn.addEventListener('click', function(){
     prepareOffline();
   });
   window.addEventListener('online', function(){
-    if(offlineState !== 'ready') prepareOffline();
+    if(offlineState !== 'ready') initializeOfflineSupport();
   });
   window.addEventListener('resize', refitCurrentSlide, {passive:true});
   if(document.fonts && document.fonts.ready){ document.fonts.ready.then(refitCurrentSlide); }
