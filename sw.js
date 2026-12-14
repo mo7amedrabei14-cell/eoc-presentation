@@ -74,7 +74,7 @@ async function inspectOfflineVersion(version){
   let cached=0;
   for(const item of urls){
     const response=await cache.match(item.url,{ignoreSearch:true});
-    if(response) cached++;
+    if(response && response.ok && response.type!=="opaque" && !mimeLooksWrong(item.url,response)) cached++;
     else missing.push(item.path);
   }
 
