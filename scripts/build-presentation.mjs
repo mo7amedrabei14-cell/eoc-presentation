@@ -60,6 +60,7 @@ const EXPECTED_SLIDES = [
   "live-example-branches-inventory",
   "s20",
   "live-example-supervisors-handover",
+  "s20-wireless-handover",
   "live-example-wireless-handover",
   "s21",
   "live-example-system-audit",
